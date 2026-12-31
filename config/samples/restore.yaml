@@ -1,0 +1,15 @@
+apiVersion: search.meiliops.io/v1alpha1
+kind: SearchRestore
+metadata:
+  name: product-search-restore
+spec:
+  backupName: product-search-backup
+  targetName: product-search-recovered
+  targetSpec:
+    version: v1.60.2
+    replicas: 1
+    storage:
+      size: 30Gi
+    masterKeySecretRef:
+      name: product-search-master
+      key: master-key

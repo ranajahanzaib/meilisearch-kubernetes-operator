@@ -1,0 +1,6 @@
+apiVersion: search.meiliops.io/v1alpha1
+kind: SearchBackup
+metadata:
+  name: product-search-backup
+spec:
+  clusterName: product-search

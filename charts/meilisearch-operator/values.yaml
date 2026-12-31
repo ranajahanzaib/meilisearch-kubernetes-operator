@@ -1,0 +1,15 @@
+image:
+  repository: ghcr.io/ranajahanzaib/meilisearch-operator
+  tag: "0.1.0"
+  digest: ""
+watchNamespaces: ""
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+dashboard:
+  enabled: false
+  image: ""
+  tlsSecret: ""

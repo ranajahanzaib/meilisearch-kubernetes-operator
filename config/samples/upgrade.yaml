@@ -1,0 +1,7 @@
+apiVersion: search.meiliops.io/v1alpha1
+kind: SearchUpgrade
+metadata:
+  name: product-search-upgrade
+spec:
+  clusterName: product-search
+  targetVersion: v1.60.2
