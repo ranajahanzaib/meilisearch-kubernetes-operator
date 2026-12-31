@@ -1,33 +1,53 @@
-name: CI
-
+name: Verify
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
-
+permissions:
+  contents: read
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
-          node-version: 20
+          go-version: "1.27.5"
+          cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.22.2"
+      - run: bash scripts/scan-secrets.sh
+      - run: npm install --global pnpm@10.6.3
+      - run: make bootstrap
+      - run: make lint test
+      - run: |
+          bash scripts/install-envtest-linux.sh "$RUNNER_TEMP/envtest"
+          echo "KUBEBUILDER_ASSETS=$RUNNER_TEMP/envtest/controller-tools/envtest" >> "$GITHUB_ENV"
+      - run: make test-integration
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - run: make release-check
+      - run: cd web && pnpm build
+      - run: cd web && pnpm exec playwright install --with-deps chromium
+      - run: make test-e2e
+      - run: helm lint charts/meilisearch-operator && helm template meiliops charts/meilisearch-operator > /dev/null
+      - run: docker build -t meiliops:ci .
 
-      # Uncomment and adjust the steps below to match your project's setup
-
-      # - name: Install dependencies
-      #   run: npm ci
-
-      # - name: Lint
-      #   run: npm run lint
-
-      # - name: Run tests
-      #   run: npm test
-
-      # - name: Build
-      #   run: npm run build
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: "1.27.5"
+      - run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          GOBIN="$RUNNER_TEMP/bin" go install sigs.k8s.io/kind@v0.33.0
+          cd "$RUNNER_TEMP"
+          curl -fLsS -o helm.tar.gz https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
+          curl -fLsS -o helm.sha https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz.sha256sum
+          echo "$(awk '{print $1}' helm.sha)  helm.tar.gz" | sha256sum -c -
+          tar xzf helm.tar.gz
+          cp linux-amd64/helm "$RUNNER_TEMP/bin/"
+      - run: make test-kind

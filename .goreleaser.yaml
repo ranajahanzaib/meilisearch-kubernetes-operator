@@ -1,0 +1,29 @@
+version: 2
+project_name: meiliops
+builds:
+  - id: manager
+    main: ./cmd/manager
+    binary: manager
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+  - id: backup-agent
+    main: ./cmd/backup-agent
+    binary: backup-agent
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+  - id: dashboard
+    main: ./cmd/dashboard
+    binary: dashboard
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+archives:
+  - formats: [tar.gz]
+    name_template: "meiliops_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [README.md, LICENSE]
+checksum:
+  name_template: checksums.txt
+release:
+  disable: true

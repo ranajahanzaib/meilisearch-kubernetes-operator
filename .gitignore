@@ -85,3 +85,11 @@ __pycache__/
 htmlcov/
 
 PLAN.md
+
+node_modules/
+web/dist/
+bin/
+web/test-results/
+web/playwright-report/
+.tools/
+dist/
