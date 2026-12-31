@@ -1,0 +1,267 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: searchrestores.search.meiliops.io
+spec:
+  group: search.meiliops.io
+  names:
+    kind: SearchRestore
+    listKind: SearchRestoreList
+    plural: searchrestores
+    singular: searchrestore
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      schema:
+        openAPIV3Schema:
+          properties:
+            apiVersion:
+              description: |-
+                APIVersion defines the versioned schema of this representation of an object.
+                Servers should convert recognized schemas to the latest internal value, and
+                may reject unrecognized values.
+                More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+              type: string
+            kind:
+              description: |-
+                Kind is a string value representing the REST resource this object represents.
+                Servers may infer this from the endpoint the client submits requests to.
+                Cannot be updated.
+                In CamelCase.
+                More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+              type: string
+            metadata:
+              type: object
+            spec:
+              properties:
+                backupName:
+                  maxLength: 253
+                  type: string
+                  x-kubernetes-validations:
+                    - message: backup name is immutable
+                      rule: self == oldSelf
+                targetName:
+                  maxLength: 63
+                  type: string
+                  x-kubernetes-validations:
+                    - message: target name is immutable
+                      rule: self == oldSelf
+                targetSpec:
+                  properties:
+                    backupDestination:
+                      properties:
+                        bucket:
+                          type: string
+                        credentialsSecret:
+                          type: string
+                        prefix:
+                          type: string
+                      required:
+                        - bucket
+                        - credentialsSecret
+                      type: object
+                    backupSchedule:
+                      type: string
+                    generateMasterKey:
+                      description:
+                        GenerateMasterKey creates the referenced Secret only
+                        when it does not exist.
+                      type: boolean
+                    indexes:
+                      items:
+                        properties:
+                          primaryKey:
+                            type: string
+                          settings:
+                            x-kubernetes-preserve-unknown-fields: true
+                          uid:
+                            pattern: ^[a-zA-Z0-9_-]+$
+                            type: string
+                        required:
+                          - uid
+                        type: object
+                      type: array
+                    masterKeySecretRef:
+                      description: SecretKeySelector selects a key of a Secret.
+                      properties:
+                        key:
+                          description:
+                            The key of the secret to select from.  Must be
+                            a valid secret key.
+                          type: string
+                        name:
+                          default: ""
+                          description: |-
+                            Name of the referent.
+                            This field is effectively required, but due to backwards compatibility is
+                            allowed to be empty. Instances of this type with an empty value here are
+                            almost certainly wrong.
+                            More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                          type: string
+                        optional:
+                          description:
+                            Specify whether the Secret or its key must be
+                            defined
+                          type: boolean
+                      required:
+                        - key
+                      type: object
+                      x-kubernetes-map-type: atomic
+                    replicas:
+                      default: 1
+                      format: int32
+                      maximum: 1
+                      minimum: 1
+                      type: integer
+                    resources:
+                      description:
+                        ResourceRequirements describes the compute resource
+                        requirements.
+                      properties:
+                        claims:
+                          description: |-
+                            Claims lists the names of resources, defined in spec.resourceClaims,
+                            that are used by this container.
+
+                            This field depends on the
+                            DynamicResourceAllocation feature gate.
+
+                            This field is immutable. It can only be set for containers.
+                          items:
+                            description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                            properties:
+                              name:
+                                description: |-
+                                  Name must match the name of one entry in pod.spec.resourceClaims of
+                                  the Pod where this field is used. It makes that resource available
+                                  inside a container.
+                                type: string
+                              request:
+                                description: |-
+                                  Request is the name chosen for a request in the referenced claim.
+                                  If empty, everything from the claim is made available, otherwise
+                                  only the result of this request.
+                                type: string
+                            required:
+                              - name
+                            type: object
+                          type: array
+                          x-kubernetes-list-map-keys:
+                            - name
+                          x-kubernetes-list-type: map
+                        limits:
+                          additionalProperties:
+                            anyOf:
+                              - type: integer
+                              - type: string
+                            pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                            x-kubernetes-int-or-string: true
+                          description: |-
+                            Limits describes the maximum amount of compute resources allowed.
+                            More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                          type: object
+                        requests:
+                          additionalProperties:
+                            anyOf:
+                              - type: integer
+                              - type: string
+                            pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                            x-kubernetes-int-or-string: true
+                          description: |-
+                            Requests describes the minimum amount of compute resources required.
+                            If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                            otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                            More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                          type: object
+                      type: object
+                    scopedKeys:
+                      items:
+                        properties:
+                          actions:
+                            items:
+                              type: string
+                            minItems: 1
+                            type: array
+                          indexes:
+                            items:
+                              type: string
+                            minItems: 1
+                            type: array
+                          name:
+                            type: string
+                          overlapSeconds:
+                            format: int32
+                            minimum: 0
+                            type: integer
+                          rotationDays:
+                            format: int32
+                            minimum: 1
+                            type: integer
+                          secretName:
+                            type: string
+                        required:
+                          - actions
+                          - indexes
+                          - name
+                          - overlapSeconds
+                          - rotationDays
+                          - secretName
+                        type: object
+                      type: array
+                    settingsPolicy:
+                      default: Observe
+                      enum:
+                        - Enforce
+                        - Observe
+                      type: string
+                    storage:
+                      properties:
+                        size:
+                          anyOf:
+                            - type: integer
+                            - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        storageClassName:
+                          type: string
+                      required:
+                        - size
+                      type: object
+                    version:
+                      pattern: ^v[0-9]+\.[0-9]+\.[0-9]+$
+                      type: string
+                  required:
+                    - masterKeySecretRef
+                    - storage
+                    - version
+                  type: object
+              required:
+                - backupName
+                - targetName
+                - targetSpec
+              type: object
+            status:
+              properties:
+                backupUID:
+                  type: string
+                message:
+                  type: string
+                phase:
+                  type: string
+                specFingerprint:
+                  type: string
+                targetUID:
+                  type: string
+                validationMessage:
+                  type: string
+              type: object
+          required:
+            - spec
+          type: object
+      served: true
+      storage: true
+      subresources:
+        status: {}
