@@ -1,55 +1,99 @@
-# Project Title
+# MeiliOps
 
-[![GitHub license](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE) [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg)](./CONTRIBUTING.md)
+A Kubernetes controller and operations console for single-instance Meilisearch workloads.
 
-One-line description of what this project does and who it's for.
+![MeiliOps overview showing managed clusters and readiness](docs/screenshots/overview.png)
 
-## Features
+_Dashboard preview with synthetic cluster data. The preview runs locally and never connects to Kubernetes._
 
-- Feature one
-- Feature two
-- Feature three
+**Project status:** The controller, backup agent and read-only cluster console have automated test coverage. Production workload, R2, restore and credential rotation workflows require validation in a representative environment. Guarded migrations remain disabled until a tested compatibility matrix is available. The project has not received an independent security review.
 
-## Getting Started
+## Quick start
 
-### Prerequisites
+Install Go 1.27.5, Node 22.22.2, pnpm 10.6.3, Docker, kubectl, kind 0.33.0 and Helm 4.3.3.
 
-List anything the user needs to have installed before they can use this project.
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/username/repo-name.git
-cd repo-name
-
-# Install dependencies
-# add your install command here
+```sh
+make bootstrap
+make kind-up
+make deploy
+make demo
+kubectl --context kind-meiliops get searchclusters -A
+make dashboard
 ```
 
-### Usage
+Open http://127.0.0.1:3000. The local dashboard uses the current kubeconfig context. Select the demo context with `kubectl config use-context kind-meiliops` when needed. If port 3000 is occupied, Vite reports its fallback port. The demo creates four workloads and random master keys in dedicated namespaces. The demo requires Docker and kind.
 
-```bash
-# Add your run command here
+For a synthetic, read-only visual preview, run `make preview`. The preview is clearly labeled and uses a loopback fixture.
+
+## Screenshots
+
+The overview shows cluster inventory and readiness at a glance. The mobile capture shows the same inventory at a narrow viewport.
+
+| Overview                                                     | Mobile overview                                                    |
+| ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| ![Desktop dashboard overview](docs/screenshots/overview.png) | ![Mobile dashboard overview](docs/screenshots/mobile-overview.png) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Platform engineer] --> D[MeiliOps dashboard]
+  U --> K[Kubernetes API]
+  D -->|Caller Kubernetes token| K
+  K --> C[Controller manager]
+  C --> W[Deployment and Service]
+  W --> P[Retained PVC]
+  C --> M[Meilisearch API]
+  C --> J[Backup Job]
+  J -->|Read-only dump| P
+  J --> R[Cloudflare R2]
 ```
 
-## Contributing
+Kubernetes resources remain authoritative. The dashboard is optional. A single writer uses a Recreate deployment strategy. The controller preserves PVCs after cluster deletion and refuses to adopt a retained volume with a different cluster UID.
 
-We'd love to accept your patches and contributions to this project. There are just a few guidelines you need to follow.
+## Capabilities
 
-### [Code of Conduct](./CODE_OF_CONDUCT.md)
+- SearchCluster provisions a Service, Deployment and retained PVC; verifies the running version and reports readiness.
+- Declarative index creation and settings reconciliation support Observe and Enforce policies, with asynchronous task tracking.
+- Scoped search keys support explicit index lists, Secret publication and scheduled overlap rotation. Master Secret changes are blocked pending coordinated maintenance.
+- SearchBackup creates a logical dump, observes its task, and runs a volume-affined upload Job. The agent streams multipart uploads, downloads the result to verify SHA-256, and publishes a manifest. A verified upload does not establish a successful restore drill.
+- UTC cron schedules create deterministic backup resources. Missed minutes are skipped.
+- SearchRestore creates an isolated cluster with a checksum-verifying init container. It requires the source version and compares index counts and settings with post-dump observations after readiness. These checks cannot prove document equality.
+- SearchUpgrade records a configuration fingerprint and blocks unverified migrations.
+- The optional dashboard reads actual Kubernetes resources using the caller's permissions. Backup requests use the caller's Kubernetes create permission.
 
-This project follows the [Contributor Covenant](https://www.contributor-covenant.org/) as its Code of Conduct, and we expect all project participants to adhere to it. Kindly read the [full guide](./CODE_OF_CONDUCT.md) to understand what actions will not be tolerated.
+## Deployment
 
-### [Contributing Guide](./CONTRIBUTING.md)
+Build images in your own registry and supply their immutable digests to Helm. No images are published by the local build.
 
-Read our [contributing guide](./CONTRIBUTING.md) to learn about our development process, how to propose bug fixes and improvements, and how to build and test your changes to the project.
+```sh
+docker build -t REGISTRY/meiliops:VERSION .
+docker build -f Dockerfile.dashboard -t REGISTRY/meiliops-dashboard:VERSION .
+helm upgrade --install meiliops charts/meilisearch-operator \
+  --namespace meiliops-system --create-namespace \
+  --set image.repository=REGISTRY/meiliops --set image.tag=VERSION
+```
 
-### Issues
+The chart installs CRDs on first install. Helm does not upgrade files in `crds/` automatically. Review and apply updated CRDs explicitly before upgrading the controller. Uninstalling the chart does not remove retained PVCs or backup objects. Deleting CRDs deletes their resources.
 
-Feel free to submit issues and enhancement requests. Use the template provided when creating an issue to ensure your request is clear and actionable.
+See [operations](docs/operations.md), [security](SECURITY.md), [dependencies](docs/dependencies.md), [research](docs/research/existing-operators.md), and [contributing](CONTRIBUTING.md).
 
-See the open issues for a complete list of proposed features (and known issues).
+## Verification
+
+```sh
+make test
+make lint
+make build
+KUBEBUILDER_ASSETS=/path/to/envtest/bin make test-integration
+make test-e2e
+make helm-package
+```
+
+The screenshots show synthetic preview data. The actual Kubernetes workflows require a configured cluster. The local preview demonstrates dashboard navigation, cluster filtering, readiness summaries and detail views without connecting to a cluster.
+
+## Limitations
+
+The controller libraries target Kubernetes 1.37. Kubernetes 1.38 compatibility, production workload behavior, live R2 transfers, tenant isolation, restore drills and upgrade paths have not been validated. Automatic master-key rotation, backup retention deletion, verified upgrade migrations and traffic cutover are not provided. Restore requires manual query and document-content validation before cutover. The dashboard does not provide a complete metrics view or upgrade approval actions. Its restore wizard validates requests through Kubernetes before submission. Chart RBAC is cluster-wide even when watch namespaces are configured. Independent security review and failure-injection testing are outstanding.
 
 ## License & Custom Work
 
@@ -61,4 +105,4 @@ See the open issues for a complete list of proposed features (and known issues).
 
 **Author:** Rana Jahanzaib
 
-**Need this built for your stack?** Email me what you're working on: work@withrana.com
+**Need this built for your stack?** Email me what you’re working on: work@withrana.com
